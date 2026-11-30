@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>焦点如何移动</title>
+  <style>
+    html, body { margin: 0; background: #131e21; }
+    #root { position: relative; overflow: hidden; color: #f3e8d0; background: #131e21;
+      font-family: system-ui, sans-serif; }
+    #diagram { position: absolute; inset: 0; width: 100%; height: 100%; }
+    header { position: absolute; left: 196px; top: 120px; }
+    h1 { margin: 0; font-size: 76px; line-height: 1.14; letter-spacing: .05em; }
+    header p { margin: 20px 0 0; font-size: 28px; color: #adcac2; }
+    #readout { position: absolute; left: 1390px; top: 396px; }
+    #readout-label { margin: 0 0 15px; font-size: 29px; color: #adcac2; }
+    #reading { margin: 0; font-size: 80px; font-variant-numeric: tabular-nums; }
+    #unit { font-size: 34px; }
+    #subtitle { position: absolute; left: 192px; right: 192px; bottom: 113px;
+      text-align: center; margin: 0; color: #eee2c7; font-size: 34px; }
+  </style>
+</head>
+<body>
+  <main id="root" data-composition-id="demo_25d_science" data-start="0"
+    data-duration="4" data-width="1920" data-height="1080" data-fps="24">
+    <svg id="diagram" viewBox="0 0 1920 1080" aria-hidden="true" data-layout-ignore>
+      <defs>
+        <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+          <path d="M36 0H0V36" fill="none" stroke="#354749" stroke-width="1"/>
+        </pattern>
+        <filter id="far-filter" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur id="far-blur" stdDeviation="8"/>
+        </filter>
+        <filter id="mid-filter" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur id="mid-blur" stdDeviation="4"/>
+        </filter>
+        <filter id="near-filter" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur id="near-blur" stdDeviation="0"/>
+        </filter>
+      </defs>
+      <rect x="196" y="319" width="1528" height="480" rx="26" fill="#1c2c2e"/>
+      <rect x="196" y="319" width="1528" height="480" rx="26" fill="url(#grid)"/>
+      <path d="M246 745H1282 M246 727V756 M1282 727V756" fill="none"
+        stroke="#86a7a0" stroke-opacity=".45" stroke-width="2"/>
+      <g id="far-card" data-pivot="1022,493" filter="url(#far-filter)">
+        <rect x="831" y="363" width="382" height="260" rx="18" fill="#0f191c"/>
+        <rect x="831" y="359" width="382" height="260" rx="18" fill="#547e88" stroke="#a0cecb" stroke-width="2"/>
+        <circle cx="1037" cy="444" r="47" fill="#d2dec5"/>
+        <path d="M852 589L967 473 1040 540 1100 500 1192 589Z" fill="#25424e"/>
+        <path d="M945 495L967 473 994 498 971 490 964 500Z" fill="#d2dec5"/>
+      </g>
+      <g id="mid-card" data-pivot="757,564" filter="url(#mid-filter)">
+        <rect x="566" y="434" width="382" height="260" rx="18" fill="#0f191c"/>
+        <rect x="566" y="430" width="382" height="260" rx="18" fill="#41756c" stroke="#a2cfb3" stroke-width="2"/>
+        <path d="M625 644Q728 589 796 506M710 588Q699 535 653 534Q657 576 710 588ZM746 557Q767 502 828 495Q815 547 746 557ZM676 610Q708 577 754 600Q719 625 676 610Z"
+          fill="#b7d4a1" stroke="#b7d4a1" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <g id="near-card" data-pivot="491,624" filter="url(#near-filter)">
+        <rect x="300" y="495" width="382" height="260" rx="18" fill="#0f191c"/>
+        <rect x="300" y="491" width="382" height="260" rx="18" fill="#c17b59" stroke="#f0bd88" stroke-width="2"/>
+        <path d="M491 664C455 681 427 657 437 632C412 591 459 567 483 591C510 561 551 589 537 617C570 644 529 683 491 664Z"
+          fill="#f3d4a1"/>
+        <path d="M491 653V608M491 644L455 626M491 638L519 612M491 634L470 608"
+          fill="none" stroke="#805746" stroke-width="4" stroke-linecap="round"/>
+        <path d="M333 704h77m-77 17h43" fill="none" stroke="#f0bd88" stroke-width="3"/>
+      </g>
+      <g id="leader" fill="none" stroke="#f5e9c7" stroke-width="3">
+        <circle id="focus-dot" r="7" fill="#f5e9c7"/>
+        <path id="focus-line" stroke-linejoin="round" stroke-linecap="round"/>
+      </g>
+    </svg>
+    <header>
+      <h1>焦点如何移动</h1>
+      <p>对焦距离示意</p>
+    </header>
+    <aside id="readout">
+      <p id="readout-label">对焦距离</p>
+      <p id="reading"><span id="number">30</span><span id="unit"> cm</span></p>
+    </aside>
+    <p id="subtitle">改变对焦距离，清晰区域从近处移向远处。</p>
+    <audio id="demo-cues" class="clip" data-start="0" data-duration="4" data-track-index="1"
+      data-volume="1" src="demo_audio.wav"></audio>
+  </main>
+  <script type="module">
+    import {
+      applyRackFocus, bindHyperFramesScene, countValue, drawStrokeProgress, mulberry32,
+      quantizeTime, revealProgress, sampleTrack, setPivotTransform,
+    } from '../../lib/stage-core.js';
+
+    const get = id => document.getElementById(id);
+    const layers = [
+      { name: 'near', z: 0, x: 663, y: 647, slide: -38 },
+      { name: 'mid', z: 1, x: 931, y: 557, slide: -10 },
+      { name: 'far', z: 2, x: 1195, y: 441, slide: 19 },
+    ].map(layer => ({
+      ...layer, card: get(layer.name + '-card'), blurEl: get(layer.name + '-blur'), deadband: 0.12,
+    }));
+    const rng = mulberry32(2307);
+    const wobble = layers.map(() => Array.from({ length: 33 }, () => rng() - 0.5));
+    const focus = [
+      { t: 0, value: 0 },
+      { t: 0.46, value: 0, ease: 'power2.inOut' },
+      { t: 1.64, value: 1 },
+      { t: 1.8, value: 1, ease: 'power2.inOut' },
+      { t: 3.22, value: 2 },
+    ];
+    const line = get('focus-line');
+    const dot = get('focus-dot');
+    const number = get('number');
+
+    function renderAt(t) {
+      const focusZ = sampleTrack(focus, t);
+      const travel = revealProgress(t, 0, 3.6);
+      const frame = Math.round(quantizeTime(t, 8) * 8);
+      const points = layers.map((layer, index) => {
+        const jitter = wobble[index][frame];
+        const tx = layer.slide * travel + jitter * 3;
+        setPivotTransform(layer.card, { tx, ty: jitter * 2, rot: jitter * 1.35 });
+        return { x: layer.x + tx, y: layer.y + jitter * 2 };
+      });
+      applyRackFocus(layers, focusZ, 6.5);
+      const segment = Math.min(1, Math.floor(focusZ));
+      const p = focusZ - segment;
+      const a = points[segment];
+      const b = points[segment + 1];
+      const x = a.x + (b.x - a.x) * p;
+      const y = a.y + (b.y - a.y) * p;
+      const reveal = revealProgress(t, 0.12, 0.52);
+      line.setAttribute('d', ['M', x, y, 'L', x + 52, y, 'L', 1310, 530, 'H', 1360].join(' '));
+      dot.setAttribute('cx', x);
+      dot.setAttribute('cy', y);
+      dot.setAttribute('opacity', reveal);
+      drawStrokeProgress(line, reveal);
+      number.textContent = countValue(30, 90, focusZ / 2);
+    }
+
+    window.__timelines ??= {};
+    window.__timelines['demo_25d_science'] = bindHyperFramesScene({
+      root: get('root'), compId: 'demo_25d_science', duration: 4, fps: 24, renderAt,
+    });
+  </script>
+</body>
+</html>

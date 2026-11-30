@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "nowledge-mem": {
+      "command": "node",
+      "args": [
+        "<REPO_ROOT>/tools/nmem-stdio-bridge.mjs"
+      ],
+      "env": {
+        "NMEM_APP": "Amazon Quick",
+        "NMEM_TOOL_PROFILE": "slim",
+        "NMEM_URL": "http://127.0.0.1:14242/mcp"
+      }
+    }
+  }
+}

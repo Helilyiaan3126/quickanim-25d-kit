@@ -1,0 +1,23 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "scripts": [
+    {
+      "name": "Health Check & Unit Tests",
+      "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ./04_scripts/health-check.ps1",
+      "icon": "test",
+      "runOnWorktreeCreate": false
+    },
+    {
+      "name": "Test nmem Stdio Bridge",
+      "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ./04_scripts/test-nmem-bridge.ps1",
+      "icon": "debug",
+      "runOnWorktreeCreate": false
+    },
+    {
+      "name": "Render & Verify 2.5D Demo",
+      "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File ./04_scripts/render-demo.ps1",
+      "icon": "play",
+      "runOnWorktreeCreate": false
+    }
+  ]
+}

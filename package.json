@@ -1,0 +1,20 @@
+{
+  "name": "quickanim-25d-kit",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Deterministic 2.5D layered animation & science explainer kit built on HTML/CSS/JS timelines, cutout cleanup, and HyperFrames",
+  "license": "MIT",
+  "keywords": [
+    "animation",
+    "2-5d",
+    "motion-graphics",
+    "hyperframes",
+    "aigc",
+    "science-explainer"
+  ],
+  "scripts": {
+    "test": "node --test lib/*.test.mjs tools/*.test.mjs scripts/*.test.mjs",
+    "render:demo": "node scripts/render_scene.mjs --scene scenes/demo_25d_science"
+  }
+}
