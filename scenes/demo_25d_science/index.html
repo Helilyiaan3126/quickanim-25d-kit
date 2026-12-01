@@ -27,13 +27,13 @@
         <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
           <path d="M36 0H0V36" fill="none" stroke="#354749" stroke-width="1"/>
         </pattern>
-        <filter id="far-filter" x="-20%" y="-20%" width="140%" height="140%">
+        <filter id="far-filter" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur id="far-blur" stdDeviation="8"/>
         </filter>
-        <filter id="mid-filter" x="-20%" y="-20%" width="140%" height="140%">
+        <filter id="mid-filter" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur id="mid-blur" stdDeviation="4"/>
         </filter>
-        <filter id="near-filter" x="-20%" y="-20%" width="140%" height="140%">
+        <filter id="near-filter" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur id="near-blur" stdDeviation="0"/>
         </filter>
       </defs>
@@ -82,7 +82,7 @@
   </main>
   <script type="module">
     import {
-      applyRackFocus, bindHyperFramesScene, countValue, drawStrokeProgress, mulberry32,
+      applyRackFocus, bindHyperFramesScene, countValue, drawStrokeProgress, hashFrame,
       quantizeTime, revealProgress, sampleTrack, setPivotTransform,
     } from '../../lib/stage-core.js';
 
@@ -94,25 +94,31 @@
     ].map(layer => ({
       ...layer, card: get(layer.name + '-card'), blurEl: get(layer.name + '-blur'), deadband: 0.12,
     }));
-    const rng = mulberry32(2307);
-    const wobble = layers.map(() => Array.from({ length: 33 }, () => rng() - 0.5));
-    const focus = [
+    const fallbackFocus = [
       { t: 0, value: 0 },
       { t: 0.46, value: 0, ease: 'power2.inOut' },
       { t: 1.64, value: 1 },
       { t: 1.8, value: 1, ease: 'power2.inOut' },
       { t: 3.22, value: 2 },
     ];
+    let cues = { duration: 4, fps: 24, focusTrack: fallbackFocus };
+    if (location.protocol !== 'file:') {
+      try {
+        const response = await fetch('./cues.json');
+        if (response.ok) cues = { ...cues, ...await response.json() };
+      } catch { /* Standalone scenes use the embedded timing. */ }
+    }
+    get('root').dataset.duration = get('demo-cues').dataset.duration = String(cues.duration);
     const line = get('focus-line');
     const dot = get('focus-dot');
     const number = get('number');
 
     function renderAt(t) {
-      const focusZ = sampleTrack(focus, t);
+      const focusZ = sampleTrack(cues.focusTrack, t);
       const travel = revealProgress(t, 0, 3.6);
       const frame = Math.round(quantizeTime(t, 8) * 8);
       const points = layers.map((layer, index) => {
-        const jitter = wobble[index][frame];
+        const jitter = hashFrame(2307, index, frame) - 0.5;
         const tx = layer.slide * travel + jitter * 3;
         setPivotTransform(layer.card, { tx, ty: jitter * 2, rot: jitter * 1.35 });
         return { x: layer.x + tx, y: layer.y + jitter * 2 };
@@ -135,7 +141,7 @@
 
     window.__timelines ??= {};
     window.__timelines['demo_25d_science'] = bindHyperFramesScene({
-      root: get('root'), compId: 'demo_25d_science', duration: 4, fps: 24, renderAt,
+      root: get('root'), compId: 'demo_25d_science', duration: cues.duration, fps: cues.fps, renderAt,
     });
   </script>
 </body>

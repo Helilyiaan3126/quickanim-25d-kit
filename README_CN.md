@@ -22,7 +22,7 @@ flowchart LR
 
 - **无状态 `renderAt(t)` 纯函数时间轴**：严禁 `requestAnimationFrame` 与帧间累加状态，天然适配 HyperFrames 多进程乱序跳帧抓取（`lib/stage-core.js`）。
 - **混合帧率手工质感**：人物与纸偶动效采用 `quantizeTime(t, 8)` / `12fps` 保留定格步进感，镜头推拉与 `<feGaussianBlur>` 景深拉焦（`applyRackFocus`）保持 `24fps` 丝滑过渡。
-- **透明抠图与边缘去溢色**：`scripts/cutout_clean.py` 支持绿幕/纯色抠图、边缘 4px 去溢色及暗底白边审计图输出。
+- **透明抠图与边缘去溢色**：`scripts/cutout_clean.py` 支持绿幕/纯色抠图、线性光边缘解混与环境光混合、边缘 4px 去溢色及暗底白边审计图输出。
 - **一键渲染与质检**：`scripts/render_scene.mjs` 自动执行浏览器错误检查、1080p MP4 渲染、`ffprobe` 流参数校验及 4×2 联系表抽帧。
 - **可选记忆与接口桥接**：提供 `scripts/ask_quick.mjs` 与零依赖 `tools/nmem-stdio-bridge.mjs`（`stdio <-> streamableHttp` 桥接器），可通过 `.env.example` 接入本地记忆服务。
 
