@@ -7,7 +7,6 @@ import numpy as np
 
 
 def generate_audio(output):
-    output = Path(output)
     rate = 48_000
     audio = np.zeros((rate * 4, 2), dtype=np.float64)
     time = np.arange(round(0.64 * rate)) / rate
@@ -21,7 +20,7 @@ def generate_audio(output):
         offset = round(start * rate)
         gains = np.sqrt([(1 - pan) / 2, (1 + pan) / 2])
         audio[offset:offset + len(signal)] += signal[:, None] * gains
-    pcm = np.rint(np.clip(audio, -1.0, 1.0) * 32767).astype("<i2")
+    pcm = np.rint(audio * 32767).astype("<i2")
     output.parent.mkdir(parents=True, exist_ok=True)
     with wave.open(str(output), "wb") as file:
         file.setparams((2, 2, rate, 0, "NONE", "not compressed"))

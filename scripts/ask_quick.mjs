@@ -52,7 +52,6 @@ export function parseCliArgs(args) {
   if (!values.prompt?.trim()) throw new Error('必须提供 --prompt <text>。');
   if (!Object.hasOwn(modePrompts, values.mode)) throw new Error('--mode 必须为 science、25d 或 chat。');
   if (!values.model.trim()) throw new Error('--model 不能为空。');
-  if (values.out !== undefined && !values.out.trim()) throw new Error('--out 不能为空。');
   const timeoutMs = Number(values['timeout-ms']);
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 2_147_483_647) {
     throw new Error('--timeout-ms 必须为 1 到 2147483647 之间的整数。');
@@ -60,9 +59,9 @@ export function parseCliArgs(args) {
   return {
     prompt: values.prompt,
     mode: values.mode,
-    query: values.query?.trim() || values.prompt,
+    query: values.query ?? values.prompt,
     model: normalizeModel(values.model.trim()),
-    out: values.out?.trim(),
+    out: values.out,
     noMem: values['no-mem'],
     dryRun: values['dry-run'],
     json: values.json,
@@ -73,7 +72,6 @@ export function parseCliArgs(args) {
 }
 
 async function readSse(body, id) {
-  if (!body) throw new Error('未收到对应的 SSE 响应。');
   let pending = '';
   let data = [];
   function readLine(line) {
@@ -137,11 +135,7 @@ function summarizeMemories(result) {
       // Some MCP responses provide a plain-text summary.
     }
   }
-  const notes = Array.isArray(structured?.results)
-    ? structured.results
-    : Array.isArray(structured)
-      ? structured
-      : (structured ? [] : [text]);
+  const notes = structured?.results ?? (structured ? [] : [text]);
   return notes.slice(0, 5).map(note => {
     const entry = typeof note === 'string' ? note : [
       note?.title, note?.content_preview || note?.content,
@@ -168,7 +162,7 @@ export async function searchMemories({ nmemUrl, query, timeoutMs }) {
       await response.body?.cancel();
       return;
     }
-    const isSse = response.headers.get('Content-Type')?.toLowerCase().includes('text/event-stream');
+    const isSse = response.headers.get('Content-Type')?.includes('text/event-stream');
     const reply = isSse ? await readSse(response.body, id) : await response.json();
     if (reply?.jsonrpc !== '2.0' || reply.id !== id || reply.error || !Object.hasOwn(reply, 'result')) {
       throw new Error('Nowledge Mem 返回无效响应。');

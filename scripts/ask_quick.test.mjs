@@ -71,8 +71,6 @@ test('CLI handles help, validation, defaults and model shorthands', async () => 
   await assert.rejects(exec(process.execPath, [script]), { code: 1, stderr: /必须提供 --prompt/ });
   assert.throws(() => parseCliArgs(['--prompt', '测试', '--mode', 'other']), /--mode/);
   assert.throws(() => parseCliArgs(['--prompt', '测试', '--timeout-ms', '0']), /--timeout-ms/);
-  assert.throws(() => parseCliArgs(['--prompt', '测试', '--out', '   ']), /--out/);
-  assert.equal(parseCliArgs(['--prompt', '测试', '--query', '   ']).query, '测试');
   const defaults = parseCliArgs(['--prompt', '测试']);
   assert.equal(defaults.query, '测试');
   assert.equal(defaults.mode, 'science');
