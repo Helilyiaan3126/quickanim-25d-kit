@@ -68,7 +68,8 @@ test('bridge supports mixed input, session reuse, streaming SSE and structured f
   connection.send(first + '\n');
   assert.equal((await connection.receive()).id, '你好');
   connection.send(rpc('notifications/initialized'));
-  connection.send(rpc('tools/list', 2));
+  const second = JSON.stringify(rpc('tools/list', 2));
+  connection.send('Content-Type: application/vscode-jsonrpc; charset=utf-8\r\nContent-Length: ' + Buffer.byteLength(second) + '\r\n\r\n' + second);
   assert.deepEqual(await connection.receive(), { jsonrpc: '2.0', id: 2, result: { tools: [] } });
   connection.send('\nnot json\n{}\n');
   assert.equal((await connection.receive()).error.code, -32700);
