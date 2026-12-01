@@ -1,0 +1,12 @@
+{
+  "duration": 4,
+  "fps": 24,
+  "audioCues": [0.4, 1.6, 2.8],
+  "focusTrack": [
+    { "t": 0, "value": 0 },
+    { "t": 0.46, "value": 0, "ease": "power2.inOut" },
+    { "t": 1.64, "value": 1 },
+    { "t": 1.8, "value": 1, "ease": "power2.inOut" },
+    { "t": 3.22, "value": 2 }
+  ]
+}
