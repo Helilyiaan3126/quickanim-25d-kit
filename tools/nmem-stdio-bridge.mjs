@@ -32,16 +32,18 @@ async function* readFrames(input) {
       const newline = buffer.indexOf(10);
       if (newline < 0) break;
       const line = buffer.subarray(0, newline).toString('utf8').trim();
-      if (/^content-length:/i.test(line)) {
+      if (/^(?:content-length|content-type):/i.test(line)) {
         const headerText = buffer.toString('latin1');
         const boundary = /\r?\n\r?\n/.exec(headerText);
         if (!boundary) break;
+        const headerLines = headerText.slice(0, boundary.index).split(/\r?\n/);
         buffer = buffer.subarray(boundary.index + boundary[0].length);
-        length = Number(/^content-length:\s*(\d+)$/i.exec(line)?.[1]);
-        if (!Number.isSafeInteger(length)) {
-          yield '';
-          length = null;
-        } else if (length === 0) {
+        const lengthHeaders = headerLines.filter(entry => /^content-length:/i.test(entry.trim()));
+        const match = lengthHeaders.length === 1
+          ? /^content-length:\s*(\d+)$/i.exec(lengthHeaders[0].trim())
+          : null;
+        length = match ? Number(match[1]) : NaN;
+        if (!Number.isSafeInteger(length) || length <= 0) {
           yield '';
           length = null;
         }
@@ -51,7 +53,7 @@ async function* readFrames(input) {
       }
     }
   }
-  if (length !== null || /^content-length:/i.test(buffer.toString())) yield '';
+  if (length !== null || /^(?:content-length|content-type):/i.test(buffer.toString())) yield '';
   else if (buffer.toString().trim()) yield buffer.toString();
 }
 
@@ -131,7 +133,7 @@ async function forward(frame) {
       await response.body?.cancel();
       return null;
     }
-    const type = response.headers.get('content-type') ?? '';
+    const type = (response.headers.get('content-type') ?? '').toLowerCase();
     const reply = type.includes('text/event-stream')
       ? await readSse(response.body, id)
       : await response.json();

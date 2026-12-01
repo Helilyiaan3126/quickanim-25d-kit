@@ -22,12 +22,14 @@ def parse_rgb(value):
 
 
 def extract(image, mode, wrap_rgb, wrap_strength):
+    if image.mode != "RGBA":
+        image = image.convert("RGBA")
     rgba = np.asarray(image, dtype=np.float32)
     rgb = rgba[..., :3]
     source_alpha = rgba[..., 3] / 255
     border = np.concatenate((rgba[0], rgba[-1], rgba[:, 0], rgba[:, -1]))
     visible_border = border[border[:, 3] > 0, :3]
-    background = np.median(visible_border, axis=0) if len(visible_border) else np.zeros(3)
+    background = np.median(visible_border, axis=0) if len(visible_border) else np.zeros(3, dtype=np.float32)
     bg_green = background[1] - max(background[0], background[2])
     if mode == "auto":
         mode = "green" if bg_green > 35 else "flat"
