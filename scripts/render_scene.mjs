@@ -3,7 +3,7 @@ import {
   copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 
@@ -62,21 +62,28 @@ export function validateScenePath(scenePath, scenesRoot = join(root, 'scenes')) 
   if (!existsSync(resolvedScenesRoot) || !statSync(resolvedScenesRoot).isDirectory()) {
     throw new Error('Scenes root directory does not exist: ' + scenesRoot);
   }
+  const realScenesRoot = realpathSync(resolvedScenesRoot);
   const candidate = resolve(dirname(resolvedScenesRoot), scenePath);
-  const lexicalRelation = classifyChildRelation(resolvedScenesRoot, candidate);
-  if (lexicalRelation === 'outside' || lexicalRelation === 'self') {
+  if (!existsSync(candidate)) {
+    const relations = [
+      classifyChildRelation(resolvedScenesRoot, candidate),
+      classifyChildRelation(realScenesRoot, candidate),
+    ];
+    if (relations.includes('direct')) {
+      throw new Error('Scene directory does not exist: ' + scenePath);
+    }
+    if (relations.includes('nested')) {
+      throw new Error('--scene must identify a direct child of scenes/, not a nested subdirectory');
+    }
     throw new Error('--scene must stay inside scenes/ and identify a direct child directory');
   }
-  if (lexicalRelation === 'nested') {
-    throw new Error('--scene must identify a direct child of scenes/, not a nested subdirectory');
-  }
-  if (!existsSync(candidate)) {
-    throw new Error('Scene directory does not exist: ' + scenePath);
-  }
-  const realScenesRoot = realpathSync(resolvedScenesRoot);
   const realScene = realpathSync(candidate);
-  if (classifyChildRelation(realScenesRoot, realScene) !== 'direct') {
-    throw new Error('--scene must resolve to a direct child directory of scenes/');
+  const realRelation = classifyChildRelation(realScenesRoot, realScene);
+  if (realRelation === 'outside' || realRelation === 'self') {
+    throw new Error('--scene must stay inside scenes/ and identify a direct child directory');
+  }
+  if (realRelation === 'nested') {
+    throw new Error('--scene must identify a direct child of scenes/, not a nested subdirectory');
   }
   if (!statSync(realScene).isDirectory()) {
     throw new Error('--scene must identify a directory under scenes/');
@@ -112,6 +119,13 @@ function parseFrameRate(rate) {
   return NaN;
 }
 
+function parsePositiveDuration(value) {
+  if (value === null || value === undefined) return NaN;
+  if (typeof value === 'string' && !value.trim()) return NaN;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : NaN;
+}
+
 export function validateProbedMedia(media, { hasAudio = false } = {}) {
   const streams = Array.isArray(media?.streams) ? media.streams : [];
   const video = streams.find(stream => stream?.codec_type === 'video');
@@ -136,7 +150,10 @@ export function validateProbedMedia(media, { hasAudio = false } = {}) {
     throw new Error('Expected stereo AAC at 48 kHz');
   }
 
-  const duration = Number(video.duration ?? media?.format?.duration);
+  const streamDuration = parsePositiveDuration(video.duration);
+  const duration = Number.isFinite(streamDuration)
+    ? streamDuration
+    : parsePositiveDuration(media?.format?.duration);
   if (!Number.isFinite(duration) || duration <= 0) {
     throw new Error('Video has no valid duration');
   }
@@ -173,12 +190,28 @@ export function withStagingDir(parentDir, callback) {
   }
 }
 
-export function isMainModule(metaUrl = import.meta.url, argv1 = process.argv[1]) {
+function normalizeModulePath(filePath, platform = process.platform) {
+  return platform === 'win32' ? filePath.toLowerCase() : filePath;
+}
+
+export function isMainModule(
+  metaUrl = import.meta.url,
+  argv1 = process.argv[1],
+  platform = process.platform,
+) {
   if (!argv1) return false;
+  const metaPath = fileURLToPath(metaUrl);
+  const realpath = realpathSync.native ?? realpathSync;
   try {
-    return realpathSync(argv1) === realpathSync(fileURLToPath(metaUrl));
+    return (
+      normalizeModulePath(realpath(argv1), platform)
+      === normalizeModulePath(realpath(metaPath), platform)
+    );
   } catch {
-    return pathToFileURL(resolve(argv1)).href === metaUrl;
+    return (
+      normalizeModulePath(resolve(argv1), platform)
+      === normalizeModulePath(resolve(metaPath), platform)
+    );
   }
 }
 

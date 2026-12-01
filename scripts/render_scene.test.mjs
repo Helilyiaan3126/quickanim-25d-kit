@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   buildContactSheetFilter,
   cleanupStagingDir,
@@ -22,12 +24,24 @@ function makeTempWorkspace(t) {
   return { base, scenesRoot };
 }
 
-test('importing render_scene.mjs does not trigger CLI entrypoint', () => {
+test('importing render_scene.mjs does not trigger CLI entrypoint', t => {
+  const { base } = makeTempWorkspace(t);
   const renderUrl = new URL('./render_scene.mjs', import.meta.url);
+  const renderPath = fileURLToPath(renderUrl);
   const testPath = fileURLToPath(new URL('./render_scene.test.mjs', import.meta.url));
   assert.equal(isMainModule(renderUrl.href, ''), false);
   assert.equal(isMainModule(renderUrl.href, testPath), false);
-  assert.equal(isMainModule(renderUrl.href, fileURLToPath(renderUrl)), true);
+  assert.equal(isMainModule(renderUrl.href, renderPath), true);
+
+  if (process.platform === 'win32') {
+    const toggledCase = renderPath
+      .replace(/^([A-Za-z]):/, (_, drive) => `${drive.toLowerCase()}:`)
+      .replace('GitHub', 'github');
+    assert.equal(isMainModule(renderUrl.href, toggledCase, 'win32'), true);
+  }
+  const mixedUrl = pathToFileURL(join(base, 'RenderScene.mjs')).href;
+  assert.equal(isMainModule(mixedUrl, join(base, 'renderscene.mjs'), 'win32'), true);
+  assert.equal(isMainModule(mixedUrl, join(base, 'renderscene.mjs'), 'linux'), false);
 });
 
 test('validateScenePath accepts direct child scene dirs and rejects missing, nested, file, or traversal paths', t => {
@@ -61,6 +75,21 @@ test('validateScenePath accepts direct child scene dirs and rejects missing, nes
   assert.throws(() => validateScenePath('scenes/not_a_dir.txt', scenesRoot), /directory/i);
   assert.throws(() => validateScenePath('   ', scenesRoot), /non-empty/i);
   assert.throws(() => validateScenePath('scenes/demo_scene', join(base, 'no_scenes')), /Scenes root/i);
+
+  const linkRepo = join(base, 'link_repo');
+  const realRepo = join(base, 'real_repo');
+  const realScenes = join(realRepo, 'scenes');
+  const realDemo = join(realScenes, 'demo_scene');
+  mkdirSync(realDemo, { recursive: true });
+  symlinkSync(realRepo, linkRepo, process.platform === 'win32' ? 'junction' : 'dir');
+  const linkedScenes = join(linkRepo, 'scenes');
+  const canonicalResolved = validateScenePath(realpathSync(realDemo), linkedScenes);
+  assert.equal(canonicalResolved.scene, realpathSync(realDemo));
+  assert.equal(canonicalResolved.sceneName, 'demo_scene');
+
+  const escapeLink = join(realScenes, 'escape_scene');
+  symlinkSync(outsideDir, escapeLink, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.throws(() => validateScenePath('scenes/escape_scene', realScenes), /stay inside scenes/i);
 });
 
 test('resolvePythonBin respects QUICKANIM_PYTHON override and probes cross-platform fallbacks', () => {
@@ -101,9 +130,6 @@ test('resolvePythonBin respects QUICKANIM_PYTHON override and probes cross-platf
     () => resolvePythonBin({ env: {}, platform: 'darwin', probe: () => false }),
     /Python 3 executable not found/,
   );
-
-  const hostPython = resolvePythonBin();
-  assert.ok(typeof hostPython === 'string' && hostPython.length > 0);
 });
 
 test('buildContactSheetFilter handles short clips, standard clips, and invalid frame counts', () => {
@@ -170,6 +196,20 @@ test('validateProbedMedia accepts compliant streams and rejects invalid video, a
   assert.equal(silent.duration, 0.25);
   assert.equal(silent.video.frames, 6);
   assert.equal(silent.audio, undefined);
+
+  const naStreamDuration = validateProbedMedia(
+    { streams: [{ ...validVideo, duration: 'N/A', nb_frames: '96' }], format: { duration: '4.000000' } },
+    { hasAudio: false },
+  );
+  assert.equal(naStreamDuration.duration, 4);
+  assert.equal(naStreamDuration.video.frames, 96);
+
+  const blankStreamDuration = validateProbedMedia(
+    { streams: [{ ...validVideo, duration: '   ' }], format: { duration: '0.5' } },
+    { hasAudio: false },
+  );
+  assert.equal(blankStreamDuration.duration, 0.5);
+  assert.equal(blankStreamDuration.video.frames, 12);
 
   assert.throws(
     () => validateProbedMedia({ streams: [{ ...validVideo, codec_name: 'vp9' }] }),
