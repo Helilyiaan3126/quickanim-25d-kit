@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt
+from scipy.ndimage import distance_transform_edt, find_objects, label
 
 
 RIM_WIDTH = 4
@@ -28,6 +28,29 @@ def parse_rgb(value):
     except ValueError:
         pass
     raise argparse.ArgumentTypeError("expected R,G,B with channels in 0..255")
+
+
+def refine_rim_coverage(matte, visible, rim, solid, color_delta):
+    # A detached detail can have a different color and no interior of its own.
+    components, _ = label(visible, structure=np.ones((3, 3), dtype=bool))
+    for component_id, box in enumerate(find_objects(components), start=1):
+        component = components[box] == component_id
+        solid_pixels = solid[box] & component
+        if not solid_pixels.any():
+            continue
+        references = solid_pixels & ~rim[box]
+        if not references.any():
+            references = solid_pixels
+        edge = rim[box] & component & ~references
+        if not edge.any():
+            continue
+
+        nearest = distance_transform_edt(~references, return_distances=False, return_indices=True)
+        delta = color_delta[box]
+        ref_delta = delta[nearest[0][edge], nearest[1][edge]]
+        projection = np.einsum("ij,ij->i", delta[edge], ref_delta)
+        projection /= np.maximum(np.einsum("ij,ij->i", ref_delta, ref_delta), 1e-10)
+        matte[box][edge] = np.clip(projection, 0, 1)
 
 
 def extract(image, mode, wrap_rgb, wrap_strength):
@@ -54,20 +77,12 @@ def extract(image, mode, wrap_rgb, wrap_strength):
     inside_distance = distance_transform_edt(np.pad(visible, 1))[1:-1, 1:-1]
     rim = visible & (inside_distance <= RIM_WIDTH)
     solid = (matte == 1) & (source_alpha == 1)
-    core = solid & ~rim
-    references = core if core.any() else solid
-    if references.any() and rim.any():
-        nearest = distance_transform_edt(~references, return_distances=False, return_indices=True)
-        ref_delta = color_delta[nearest[0][rim], nearest[1][rim]]
-        projection = np.einsum("ij,ij->i", color_delta[rim], ref_delta)
-        projection /= np.maximum(np.einsum("ij,ij->i", ref_delta, ref_delta), 1e-10)
-        matte[rim] = np.clip(projection, 0, 1)
+    refine_rim_coverage(matte, visible, rim, solid, color_delta)
 
     alpha = matte * source_alpha
     edge = rim & (alpha > 0)
     color = rgb.copy()
-    coverage = np.maximum(matte[edge, None], 0.05)
-    color[edge] = background + color_delta[edge] / coverage
+    color[edge] = background + color_delta[edge] / matte[edge, None]
     if mode == "green":
         red_blue = np.maximum(color[edge, 0], color[edge, 2])
         color[edge, 1] = np.minimum(color[edge, 1], red_blue + srgb_to_linear(8 / 255))
