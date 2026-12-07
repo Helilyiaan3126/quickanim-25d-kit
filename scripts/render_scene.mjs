@@ -105,7 +105,21 @@ function renderMedia(scene, html, { capture, movie, sheet }) {
   if (!Number.isFinite(duration) || duration <= 0) throw new Error('Video has no valid duration');
   const frameCount = Math.round(duration * 24);
   const selectedFrames = Array.from({ length: 8 }, (_, index) => Math.floor((index + 0.5) * frameCount / 8));
-  const select = [...new Set(selectedFrames)].map(frame => 'eq(n,' + frame + ')').join('+');
+  const cueFile = join(scene, 'cues.json');
+  const frames = new Set();
+  if (existsSync(cueFile)) {
+    const cues = JSON.parse(readFileSync(cueFile, 'utf8'));
+    const times = [...(cues.audioCues ?? []), ...(cues.focusTrack ?? []).map(key => key.t)];
+    for (const time of times.filter(Number.isFinite)) {
+      frames.add(Math.max(0, Math.min(frameCount - 1, Math.round(time * 24))));
+      if (frames.size === 8) break;
+    }
+  }
+  for (const frame of selectedFrames) {
+    if (frames.size === 8) break;
+    frames.add(frame);
+  }
+  const select = [...frames].map(frame => 'eq(n,' + frame + ')').join('+');
   run('ffmpeg', [
     '-v', 'error', '-y', '-i', movie,
     '-vf', "select='" + select + "',scale=480:270,tile=4x2:padding=8:margin=8",

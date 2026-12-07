@@ -4,7 +4,7 @@ English | [简体中文](./README.md)
 
 A **deterministic 2.5D layered animation & science explainer video kit** powered by pure HTML/CSS/SVG/JS timelines, edge-defringed transparent cutouts, Z-depth rack focus, and **HyperFrames** rendering. Designed to prevent diffusion-model text hallucinations and timing drift by compiling scenes through a pure stateless function `renderAt(t)`.
 
-> **Status**: `v0.1.0` (Ships with pure-function timeline core, cutout cleaner, deterministic demo scene, and 11 automated Node tests).
+> **Status**: `v0.1.0` (Ships with pure-function timeline core, cutout cleaner, deterministic demo scene, and automated Node tests).
 
 ---
 
@@ -22,7 +22,8 @@ flowchart LR
 
 - **Pure Stateless `renderAt(t)` Timeline**: No `requestAnimationFrame` or mutable frame counters—compatible with HyperFrames' multi-process out-of-order frame capture (`lib/stage-core.js`).
 - **Mixed Framerate Aesthetics**: Step character/puppet layers at `8 fps` or `12 fps` (`quantizeTime`) for tactile stop-motion feel while keeping camera pans and SVG `<feGaussianBlur>` rack focus (`applyRackFocus`) silky smooth at `24 fps`.
-- **Clean Cutout & Defringe Utility**: `scripts/cutout_clean.py` handles chroma/solid-background keying, 4px edge despill, and dark-backdrop white-halo audit sheets.
+- **Frame sampling and timing**: `hashFrame(seed, id, frame)` reproduces layer jitter in any sampling order. Capture can wait for fonts and image decoding. The demo animation, soundtrack, and contact sheet share timing from `cues.json`.
+- **Clean Cutout & Defringe Utility**: `scripts/cutout_clean.py` handles chroma/solid-background keying, linear-light edge unmixing, light wrap, 4px edge despill, and dark-backdrop white-halo audit sheets.
 - **Automated Scene Verification**: `scripts/render_scene.mjs` validates zero browser console errors (`hyperframes check --json`), renders 1080p MP4, probes stream specs (`ffprobe`), and generates a 4×2 contact sheet PNG.
 - **Optional LLM / Memory Bridges**: Includes `scripts/ask_quick.mjs` and zero-dependency `tools/nmem-stdio-bridge.mjs` (`stdio <-> streamableHttp`) for integrating optional local Nowledge Mem & gateway endpoints (`.env.example`).
 

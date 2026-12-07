@@ -2,9 +2,9 @@
 
 [English](./README_EN.md) | **简体中文**
 
-一套基于 **纯函数 HTML/CSS/SVG/JS 时间轴**、**透明抠图去白边**、**Z 轴景深拉焦** 与 **HyperFrames** 的确定性视频制作工具包。将角色动作、科学图解标注与音画卡点从“扩散模型抽卡”彻底收口为可重复渲染的确定性代码管线。
+本工具包用 HTML、CSS、SVG 和 JavaScript 制作科普图解和 2.5D 分层动画。场景按时间计算每帧的画面，支持透明抠图、景深拉焦和 HyperFrames 渲染。
 
-> **当前版本**：`v0.1.0`（内含无状态时间轴核心库、抠图清洗脚本、确定性示例场景与 11 项 Node 自动化单测）。
+> **当前版本**：`v0.1.0`（内含无状态时间轴核心库、抠图清洗脚本、确定性示例场景与 Node 单元测试）。
 
 ---
 
@@ -22,7 +22,8 @@ flowchart LR
 
 - **无状态 `renderAt(t)` 纯函数时间轴**：严禁 `requestAnimationFrame` 与帧间累加状态，天然适配 HyperFrames 多进程乱序跳帧抓取（`lib/stage-core.js`）。
 - **混合帧率手工质感**：人物与纸偶动效采用 `quantizeTime(t, 8)` / `12fps` 保留定格步进感，镜头推拉与 `<feGaussianBlur>` 景深拉焦（`applyRackFocus`）保持 `24fps` 丝滑过渡。
-- **透明抠图与边缘去溢色**：`scripts/cutout_clean.py` 支持绿幕/纯色抠图、边缘 4px 去溢色及暗底白边审计图输出。
+- **乱序采帧与音画同步**：`hashFrame(seed, id, frame)` 按图层和帧号生成抖动。抓帧前可等待字体就绪和图片解码。示例动画、音轨和联系表共用 `cues.json`，方便核对声音和焦点变化的时刻。
+- **透明抠图与边缘去溢色**：`scripts/cutout_clean.py` 支持绿幕/纯色抠图、线性光边缘解混与环境光混合、边缘 4px 去溢色及暗底白边审计图输出。
 - **一键渲染与质检**：`scripts/render_scene.mjs` 自动执行浏览器错误检查、1080p MP4 渲染、`ffprobe` 流参数校验及 4×2 联系表抽帧。
 - **可选记忆与接口桥接**：提供 `scripts/ask_quick.mjs` 与零依赖 `tools/nmem-stdio-bridge.mjs`（`stdio <-> streamableHttp` 桥接器），可通过 `.env.example` 接入本地记忆服务。
 
